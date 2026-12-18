@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HORIZON — Relativistic Black Hole Observatory</title>
+  <meta name="description" content="Real-time WebGL gravitational lensing and Schwarzschild geodesic raymarcher with relativistic Doppler beaming, multi-pass bloom, and procedural audio." />
+  <meta name="theme-color" content="#05070b" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="gl-canvas" aria-label="Interactive real-time black hole gravitational lensing simulation"></canvas>
+
+  <div id="fallback" class="fallback" hidden>
+    <div class="fallback-card">
+      <h1>WebGL unavailable</h1>
+      <p>HORIZON requires WebGL to integrate curved light rays in real time. Try enabling hardware acceleration or opening this page in a modern browser.</p>
+    </div>
+  </div>
+
+  <!-- Minimal top bar -->
+  <header class="hud hud-top">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <span class="dot"></span>
+      </div>
+      <div>
+        <div class="brand-title">HORIZON</div>
+        <div class="brand-sub">SCHWARZSCHILD GEODESIC RAYMARCHER</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-audio" class="chip" type="button" title="Toggle procedural drone (M)" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="icon-vol" d="M11 5L6 9H2v6h4l5 4V5z" />
+          <path class="icon-waves" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9.5 9.5 0 0 1 0 14" />
+          <path class="icon-mute" d="M16 9l6 6M22 9l-6 6" />
+        </svg>
+        <span>AUDIO</span>
+      </button>
+
+      <button id="btn-snap" class="chip" type="button" title="Save high-res PNG frame (P)">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 8h3l2-3h6l2 3h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" />
+          <circle cx="12" cy="14" r="3.5" />
+        </svg>
+        <span class="label-desktop">PNG</span>
+      </button>
+
+      <button id="btn-zen" class="chip" type="button" title="Hide interface (H)" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" />
+          <circle cx="12" cy="12" r="2.8" />
+        </svg>
+        <span class="label-desktop">ZEN</span>
+      </button>
+
+      <button id="btn-drawer" class="chip chip-primary" type="button" aria-expanded="false" aria-controls="drawer" title="Open tuning panel (T)">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+          <circle cx="9" cy="6" r="2" fill="currentColor" stroke="none" />
+          <circle cx="15" cy="12" r="2" fill="currentColor" stroke="none" />
+          <circle cx="8" cy="18" r="2" fill="currentColor" stroke="none" />
+        </svg>
+        <span>TUNING</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating Zen restore button -->
+  <button id="btn-zen-exit" class="zen-exit" type="button" title="Show interface (H)">
+    SHOW HUD
+  </button>
+
+  <!-- Collapsible control drawer -->
+  <aside id="drawer" class="hud drawer" aria-label="Simulation controls" aria-hidden="true">
+    <div class="drawer-head">
+      <span>PARAMETERS</span>
+      <button id="btn-reset" class="link-btn" type="button" title="Reset defaults (R)">RESET</button>
+    </div>
+
+    <div class="control-group">
+      <div class="group-label">COLORWAY</div>
+      <div class="palette-grid" role="group" aria-label="Color palette">
+        <button class="palette-btn active" data-palette="1" type="button">
+          <span class="swatch swatch-helium"></span>HELIUM
+        </button>
+        <button class="palette-btn" data-palette="0" type="button">
+          <span class="swatch swatch-solar"></span>SOLAR
+        </button>
+        <button class="palette-btn" data-palette="2" type="button">
+          <span class="swatch swatch-crimson"></span>CRIMSON
+        </button>
+        <button class="palette-btn" data-palette="3" type="button">
+          <span class="swatch swatch-mono"></span>MONO
+        </button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <label class="slider-row" for="slider-mass">
+        <div class="slider-meta">
+          <span>MASS / LENS</span>
+          <output id="val-mass" for="slider-mass">1.00 rₛ</output>
+        </div>
+        <input id="slider-mass" type="range" min="0.60" max="1.55" step="0.01" value="1.00" />
+      </label>
+
+      <label class="slider-row" for="slider-spin">
+        <div class="slider-meta">
+          <span>DISK SPIN</span>
+          <output id="val-spin" for="slider-spin">1.00×</output>
+        </div>
+        <input id="slider-spin" type="range" min="0.00" max="2.50" step="0.01" value="1.00" />
+      </label>
+
+      <label class="slider-row" for="slider-doppler">
+        <div class="slider-meta">
+          <span>DOPPLER BEAM</span>
+          <output id="val-doppler" for="slider-doppler">0.95</output>
+        </div>
+        <input id="slider-doppler" type="range" min="0.00" max="1.60" step="0.01" value="0.95" />
+      </label>
+
+      <label class="slider-row" for="slider-exposure">
+        <div class="slider-meta">
+          <span>EXPOSURE</span>
+          <output id="val-exposure" for="slider-exposure">0.94</output>
+        </div>
+        <input id="slider-exposure" type="range" min="0.55" max="1.90" step="0.01" value="0.94" />
+      </label>
+
+      <label class="slider-row" for="slider-bloom">
+        <div class="slider-meta">
+          <span>BLOOM</span>
+          <output id="val-bloom" for="slider-bloom">0.68</output>
+        </div>
+        <input id="slider-bloom" type="range" min="0.00" max="1.60" step="0.01" value="0.68" />
+      </label>
+    </div>
+
+    <div class="control-group">
+      <div class="group-label">RENDER</div>
+      <div class="segmented" role="group" aria-label="Render quality">
+        <button data-quality="auto" class="seg-btn active" type="button">AUTO</button>
+        <button data-quality="low" class="seg-btn" type="button">FAST</button>
+        <button data-quality="high" class="seg-btn" type="button">ULTRA</button>
+      </div>
+      <div class="toggle-row">
+        <span>AUTO-ORBIT</span>
+        <button id="btn-drift" class="switch active" type="button" role="switch" aria-checked="true">
+          <span class="thumb"></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="drawer-foot">
+      Drag to orbit · Scroll to zoom · Space to pause · H for zen
+    </div>
+  </aside>
+
+  <!-- Bottom telemetry + camera presets -->
+  <footer class="hud hud-bottom">
+    <div class="telemetry" aria-label="Live telemetry">
+      <div class="metric">
+        <span class="k">DIST</span>
+        <span class="v" id="tel-dist">16.8 rₛ</span>
+      </div>
+      <div class="metric">
+        <span class="k">INCL</span>
+        <span class="v" id="tel-incl">7.2°</span>
+      </div>
+      <div class="metric">
+        <span class="k">τ/t</span>
+        <span class="v" id="tel-dil">0.970</span>
+      </div>
+      <div class="metric metric-fps">
+        <span class="k">FPS</span>
+        <span class="v" id="tel-fps">--</span>
+      </div>
+    </div>
+
+    <nav class="presets" aria-label="Camera presets">
+      <button class="preset-btn active" data-preset="equator" type="button">EQUATOR</button>
+      <button class="preset-btn" data-preset="graze" type="button">GRAZE</button>
+      <button class="preset-btn" data-preset="polar" type="button">POLAR</button>
+      <button class="preset-btn" data-preset="einstein" type="button">EINSTEIN</button>
+    </nav>
+
+    <div class="hint-pill">DRAG · SCROLL</div>
+  </footer>
+
+  <!-- Subtle toast feedback -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="main.js"></script>
+</body>
+</html>
